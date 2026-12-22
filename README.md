@@ -4,9 +4,15 @@ A small Streamlit web app that looks up any public GitHub user and turns their
 profile and repositories into an interactive dashboard: a profile card, headline
 metrics, charts, and a filterable repo table you can download as CSV.
 
-![App screenshot](docs/screenshot.png)
+## Screenshots
 
-> _Screenshot placeholder: save a screenshot of the running app as `docs/screenshot.png`._
+![Profile card for the microsoft account showing avatar, bio, location, follower and repo counts, and a notice that only the 300 most recently updated repos are shown](docs/screenshot-profile.png)
+
+*Profile view: search bar, profile card, and the notice shown when a user has more than 300 repositories.*
+
+![Dashboard with total stars, total forks, most used language and original vs forked counts above bar charts of repos by language and top 10 repos by stars](docs/screenshot-charts.png)
+
+*Analysis view: headline metrics, repos by primary language, top 10 repos by stars, and repos created per year.*
 
 ## Features
 
@@ -37,7 +43,16 @@ metrics, charts, and a filterable repo table you can download as CSV.
 
 ## Getting started
 
-You need **Python 3.10 or newer** and **git**.
+You need **git** and **Python 3.10 or newer** (Python 3.9 and older will not work).
+Check your version first:
+
+```bash
+python3 --version        # Windows: py --version
+```
+
+If the default `python3` is older than 3.10, install a newer version (for example
+from [python.org](https://www.python.org/downloads/) or `brew install python@3.12`)
+and create the virtual environment with that specific interpreter, as shown below.
 
 ### macOS / Linux
 
@@ -45,8 +60,12 @@ You need **Python 3.10 or newer** and **git**.
 git clone https://github.com/<your-username>/github-profile-analyzer.git
 cd github-profile-analyzer
 
-python3 -m venv .venv
+python3 -m venv .venv            # if python3 is 3.10+
+# or pick a specific version:
+python3.12 -m venv .venv
+
 source .venv/bin/activate
+python --version                 # should print 3.10 or newer
 
 pip install -r requirements.txt
 
@@ -60,8 +79,12 @@ pytest                    # run the test suite
 git clone https://github.com/<your-username>/github-profile-analyzer.git
 cd github-profile-analyzer
 
-py -m venv .venv
+py -m venv .venv                 # uses the newest installed Python
+# or pick a specific version:
+py -3.12 -m venv .venv
+
 .venv\Scripts\Activate.ps1
+python --version                 # should print 3.10 or newer
 
 pip install -r requirements.txt
 
@@ -115,7 +138,8 @@ github-profile-analyzer/
 │   ├── test_github_client.py
 │   └── test_transform.py
 ├── docs/
-│   └── screenshot.png      # (add your own)
+│   ├── screenshot-profile.png
+│   └── screenshot-charts.png
 ├── requirements.txt
 └── README.md
 ```
