@@ -144,3 +144,81 @@ def test_csv_bytes(sample_df: pd.DataFrame) -> None:
     csv = tf.to_csv_bytes(sample_df).decode("utf-8")
     assert csv.splitlines()[0].startswith("Name,Description,Language")
     assert "alpha" in csv
+
+
+# ------------------------------ comparison --------------------------------- #
+def frame(*repos: dict[str, Any]) -> pd.DataFrame:
+    return tf.repos_to_dataframe(list(repos))
+
+
+EMPTY = []
+
+
+class TestCompareLanguages:
+    def test_different_languages_get_zero_for_the_other_user(self):
+        a = frame(repo(language="Python"), repo(language="Python"))
+        b = frame(repo(language="Rust"))
+        out = tf.compare_languages(a, b)
+        assert out.to_dict("records") == [
+            {"Language": "Python", "first": 2, "second": 0},
+            {"Language": "Rust", "first": 0, "second": 1},
+        ]
+
+    def test_ranked_by_combined_count_and_capped_at_top_n(self):
+        a = frame(*[repo(language=f"L{i}") for i in range(10)], repo(language="Go"))
+        b = frame(repo(language="Go"))
+        out = tf.compare_languages(a, b, top_n=8)
+        assert len(out) == 8
+        assert out.iloc[0].to_dict() == {"Language": "Go", "first": 1, "second": 1}
+
+    def test_unknown_never_takes_a_top_place(self):
+        a = frame(*[repo(language=None) for _ in range(5)], repo(language="C"))
+        b = frame(repo(language=None))
+        out = tf.compare_languages(a, b)
+        assert list(out["Language"]) == ["C"]
+
+    def test_one_empty_user(self):
+        out = tf.compare_languages(frame(repo(language="Go")), frame(*EMPTY))
+        assert out.to_dict("records") == [{"Language": "Go", "first": 1, "second": 0}]
+
+    def test_both_empty(self):
+        out = tf.compare_languages(frame(*EMPTY), frame(*EMPTY))
+        assert out.empty
+        assert list(out.columns) == ["Language", "first", "second"]
+
+    def test_only_null_languages_gives_empty_frame(self):
+        out = tf.compare_languages(frame(repo(language=None)), frame(repo(language=None)))
+        assert out.empty
+
+
+class TestCompareYears:
+    def test_different_years_on_shared_axis(self):
+        a = frame(repo(created_at="2019-05-01T00:00:00Z"))
+        b = frame(repo(created_at="2020-05-01T00:00:00Z"), repo(created_at="2020-06-01T00:00:00Z"))
+        out = tf.compare_years(a, b)
+        assert out.to_dict("records") == [
+            {"Year": 2019, "first": 1, "second": 0},
+            {"Year": 2020, "first": 0, "second": 2},
+        ]
+
+    def test_missing_years_filled_with_zero(self):
+        a = frame(repo(created_at="2015-01-01T00:00:00Z"))
+        b = frame(repo(created_at="2018-01-01T00:00:00Z"))
+        out = tf.compare_years(a, b)
+        assert list(out["Year"]) == [2015, 2016, 2017, 2018]
+        assert list(out["first"]) == [1, 0, 0, 0]
+        assert list(out["second"]) == [0, 0, 0, 1]
+
+    def test_one_empty_user(self):
+        out = tf.compare_years(frame(*EMPTY), frame(repo(created_at="2021-01-01T00:00:00Z")))
+        assert out.to_dict("records") == [{"Year": 2021, "first": 0, "second": 1}]
+
+    def test_both_empty(self):
+        out = tf.compare_years(frame(*EMPTY), frame(*EMPTY))
+        assert out.empty
+        assert list(out.columns) == ["Year", "first", "second"]
+
+    def test_null_languages_do_not_affect_years(self):
+        a = frame(repo(language=None, created_at="2022-01-01T00:00:00Z"))
+        out = tf.compare_years(a, frame(*EMPTY))
+        assert out.to_dict("records") == [{"Year": 2022, "first": 1, "second": 0}]

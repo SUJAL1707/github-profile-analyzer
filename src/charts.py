@@ -10,7 +10,13 @@ from __future__ import annotations
 import pandas as pd
 import plotly.graph_objects as go
 
+from src.transform import FIRST, SECOND
+
 ACCENT = "#2a78d6"
+# One fixed colour per user in the comparison charts. Checked for colour-blind
+# separation and >= 3:1 contrast on both Streamlit's light and dark backgrounds.
+FIRST_COLOR = "#3987e5"
+SECOND_COLOR = "#e0622f"
 GRID = "rgba(128, 128, 128, 0.18)"
 FONT = "Inter, system-ui, -apple-system, Segoe UI, sans-serif"
 
@@ -96,6 +102,66 @@ def repos_per_year_chart(per_year: pd.DataFrame) -> go.Figure:
     fig = _style(fig, "Repos created per year")
     fig.update_xaxes(type="category")
     fig.update_yaxes(rangemode="tozero", dtick=_nice_dtick(per_year["Repos"].max()))
+    return fig
+
+
+def _compare_style(fig: go.Figure, title: str, height: int = 380) -> go.Figure:
+    """Shared style for two-user charts: grouped bars and a legend above the plot."""
+    fig = _style(fig, title, height=height)
+    fig.update_layout(
+        showlegend=True,
+        barmode="group",
+        bargap=0.25,
+        bargroupgap=0.08,
+        legend={"orientation": "h", "x": 0, "y": 1.02, "yanchor": "bottom", "title": None},
+        margin={"l": 8, "r": 16, "t": 84, "b": 8},
+    )
+    return fig
+
+
+def _compare_bars(
+    x: pd.Series, data: pd.DataFrame, labels: tuple[str, str], hover: str
+) -> list[go.Bar]:
+    """One bar trace per user, in that user's fixed colour."""
+    return [
+        go.Bar(
+            name=label,
+            x=x,
+            y=data[column],
+            marker={"color": color, "line": {"width": 0}, "cornerradius": 4},
+            hovertemplate=f"<b>{label}</b><br>%{{x}}: %{{y}} {hover}<extra></extra>",
+        )
+        for column, label, color in zip(
+            (FIRST, SECOND), labels, (FIRST_COLOR, SECOND_COLOR)
+        )
+    ]
+
+
+def compare_language_chart(data: pd.DataFrame, label_a: str, label_b: str) -> go.Figure:
+    """Grouped bars of repos per primary language for two users.
+
+    ``data`` comes from ``transform.compare_languages``.
+    """
+    fig = go.Figure(_compare_bars(data["Language"], data, (label_a, label_b), "repos"))
+    fig = _compare_style(fig, "Repos by primary language")
+    fig.update_xaxes(type="category")
+    peak = data[[FIRST, SECOND]].to_numpy().max() if not data.empty else 0
+    fig.update_yaxes(rangemode="tozero", dtick=_nice_dtick(peak))
+    return fig
+
+
+def compare_years_chart(data: pd.DataFrame, label_a: str, label_b: str) -> go.Figure:
+    """Grouped columns of repos created per year for two users on one year axis.
+
+    ``data`` comes from ``transform.compare_years``.
+    """
+    fig = go.Figure(
+        _compare_bars(data["Year"].astype(str), data, (label_a, label_b), "repos created")
+    )
+    fig = _compare_style(fig, "Repos created per year")
+    fig.update_xaxes(type="category")
+    peak = data[[FIRST, SECOND]].to_numpy().max() if not data.empty else 0
+    fig.update_yaxes(rangemode="tozero", dtick=_nice_dtick(peak))
     return fig
 
 

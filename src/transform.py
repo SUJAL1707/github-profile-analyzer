@@ -124,3 +124,58 @@ def filter_repos(
 def to_csv_bytes(df: pd.DataFrame) -> bytes:
     """Serialise a DataFrame to UTF-8 CSV bytes for download."""
     return df.to_csv(index=False).encode("utf-8")
+
+
+# ------------------------------ comparison --------------------------------- #
+# Column names used by the comparison frames. Fixed names rather than usernames,
+# because a username could clash with "Language" or "Year".
+FIRST = "first"
+SECOND = "second"
+
+
+def compare_languages(
+    df_a: pd.DataFrame, df_b: pd.DataFrame, top_n: int = 8
+) -> pd.DataFrame:
+    """Repo counts per language for two users, side by side.
+
+    Keeps the ``top_n`` languages by combined count, excluding "Unknown".
+    Returns columns Language, first, second (0 where a user has none),
+    most common first. Empty when neither user has a known language.
+    """
+    def counts(df: pd.DataFrame) -> pd.Series:
+        return language_counts(df).set_index("Language")["Repos"]
+
+    combined = pd.concat({FIRST: counts(df_a), SECOND: counts(df_b)}, axis=1)
+    combined = combined.drop(index=UNKNOWN_LANGUAGE, errors="ignore")
+    combined = combined.fillna(0).astype(int).rename_axis("Language").reset_index()
+    if combined.empty:
+        return pd.DataFrame({"Language": [], FIRST: [], SECOND: []}).astype(
+            {FIRST: int, SECOND: int}
+        )
+    combined["_total"] = combined[FIRST] + combined[SECOND]
+    combined = combined.sort_values(["_total", "Language"], ascending=[False, True])
+    return combined.drop(columns="_total").head(top_n).reset_index(drop=True)
+
+
+def compare_years(df_a: pd.DataFrame, df_b: pd.DataFrame) -> pd.DataFrame:
+    """Repos created per year for two users on one shared, gap-free year axis.
+
+    Covers every year from the earliest to the latest across both users, with
+    0 for years in which a user created nothing. Returns columns Year, first,
+    second; empty when neither user has a dated repo.
+    """
+    def counts(df: pd.DataFrame) -> pd.Series:
+        return repos_per_year(df).set_index("Year")["Repos"]
+
+    a, b = counts(df_a), counts(df_b)
+    years = a.index.union(b.index)
+    if years.empty:
+        return pd.DataFrame({"Year": [], FIRST: [], SECOND: []}).astype(int)
+    full = pd.RangeIndex(int(years.min()), int(years.max()) + 1, name="Year")
+    return pd.DataFrame(
+        {
+            "Year": full,
+            FIRST: a.reindex(full, fill_value=0).astype(int).values,
+            SECOND: b.reindex(full, fill_value=0).astype(int).values,
+        }
+    )
