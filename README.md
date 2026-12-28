@@ -28,6 +28,15 @@ metrics, charts, and a filterable repo table you can download as CSV.
 - **Caching**: API responses are cached for 10 minutes with `st.cache_data`
 - **Pagination**: follows GitHub's `Link` header for up to 3 pages (300 repos) and
   tells the user if the list was cut off
+- **Compare two users** side by side in a separate tab:
+  - Profile (avatar, name, followers, link to GitHub) and metrics (total stars,
+    total forks, public repos, most used language) for each user
+  - Grouped bar chart of repos by primary language (top 8 across both users,
+    "Unknown" left out) and repos created per year on a shared, gap-free year axis
+  - One fixed colour per user in both charts, with a legend, readable in light and dark themes
+  - If one user fails to load, the other is still shown, with the error and a
+    **Retry** button in the failed user's column
+  - Reuses the 10-minute cache, so users you already looked up cost no extra API calls
 - **Clear loading and error states**, and the user never sees a raw traceback
 
 ## Tech stack
@@ -135,6 +144,7 @@ github-profile-analyzer/
 │   ├── charts.py           # Functions that return Plotly figures
 │   └── components.py       # Streamlit display functions
 ├── tests/
+│   ├── test_app.py         # UI tests with Streamlit's AppTest
 │   ├── test_github_client.py
 │   └── test_transform.py
 ├── docs/
@@ -177,7 +187,13 @@ fresh request.
 pytest -v
 ```
 
-All HTTP calls are mocked, so the tests run offline and never touch the real API.
-They cover: a successful fetch, pagination (including the 3-page cap), 404, rate
-limits (403 and 429), timeouts, network errors, an empty repo list, and null
-languages and descriptions.
+The suite has **68 tests**. All HTTP calls are mocked, so the tests run offline and
+never touch the real API. They cover: a successful fetch, pagination (including the
+3-page cap), 404, rate limits (403 and 429), timeouts, network errors, an empty repo
+list, and null languages and descriptions.
+
+The compare feature adds transform tests (different languages and years, missing
+years filled with 0, null languages, one or both users empty) and UI tests with
+Streamlit's `AppTest`: success, invalid input, the same user twice, one user not
+found, a network error, an unexpected error, rate limits, a user with no repos,
+more than 300 repos, and both tabs showing the same user at once.
